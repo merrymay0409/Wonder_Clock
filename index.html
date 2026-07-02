@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Tell the Time</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+SC:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@500;600&family=Playfair+Display:wght@700&family=IM+Fell+English:ital@1&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --wood-dark:#241510;
+    --wood-mid:#3a2418;
+    --parchment:#f4ead3;
+    --parchment-dim:#e8dabb;
+    --brass:#c9a227;
+    --brass-bright:#e8c45a;
+    --brass-dark:#8a6a16;
+    --ink:#2b1b14;
+    --teal:#2f4858;
+    --correct:#5b7b52;
+    --incorrect:#a8462f;
+    --shadow:rgba(0,0,0,0.45);
+  }
+
+  *{box-sizing:border-box;}
+
+  html,body{
+    margin:0;
+    min-height:100%;
+    background:#0d120a;
+    color:var(--ink);
+    font-family:'Source Serif 4', serif;
+    display:flex;
+    justify-content:center;
+    align-items:flex-start;
+    padding:clamp(10px, 1.5vw, 20px) 16px;
+    overflow-x:hidden;
+  }
+
+  body.intro-active{
+    overflow:hidden;
+    padding:0;
+  }
+
+  /* ---------- Background dissolve layer ---------- */
+  #bg-layer{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+  }
+  .bg-slide{
+    position:absolute;
+    inset:0;
+    background-size:cover;
+    background-position:center center;
+    opacity:0;
+    transition:opacity 1.6s ease-in-out;
+  }
+  .bg-slide.active{ opacity:1; }
+
+  .stage{
+    width:100%;
+    max-width:1100px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+    position:relative;
+    z-index:1;
+  }
+
+  .game-columns{
+    width:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:14px;
+  }
+  .game-col-clock{
+    width:100%;
+    max-width:420px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+  }
+  .game-col-info{
+    width:100%;
+    max-width:420px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:10px;
+  }
+
+  /* Side by side on desktop — clock column is a fixed 380px, info fills the rest */
+  @media (min-width: 900px){
+    .game-columns{
+      flex-direction:row;
+      align-items:flex-start;
+      justify-content:center;
+      gap:28px;
+    }
+    .game-col-clock{
+      flex: 0 0 380px;
+      width: 380px;
+      max-width: 380px;
+    }
+    .game-col-info{
+      flex: 1 1 300px;
+      max-width: 420px;
+      align-items:flex-start;
+      padding-top:4px;
+    }
+    .game-col-info .instruction,
+    .game-col-info .plaque{
+      text-align:left;
+      width:100%;
+    }
+  }
+
+  /* ---------- Header ---------- */
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    font-weight:700;
+    letter-spacing:0.3em;
+    text-transform:uppercase;
+    color:var(--brass-bright);
+    text-align:center;
+    text-shadow:
+      0 0 4px rgba(0,0,0,1),
+      -1px -1px 0 rgba(0,0,0,0.9),
+       1px -1px 0 rgba(0,0,0,0.9),
+      -1px  1px 0 rgba(0,0,0,0.9),
+       1px  1px 0 rgba(0,0,0,0.9);
+  }
+
+  h1{
+    font-family:'Cormorant SC', serif;
+    font-weight:700;
+    font-size:clamp(28px, 4vw, 38px);
+    letter-spacing:0.04em;
+    color:var(--parchment);
+    margin:0;
+    text-align:center;
+    text-shadow:
+      0 2px 8px rgba(0,0,0,0.9),
+      -2px -2px 0 rgba(0,0,0,0.7),
+       2px -2px 0 rgba(0,0,0,0.7),
+      -2px  2px 0 rgba(0,0,0,0.7),
+       2px  2px 0 rgba(0,0,0,0.7);
+  }
+
+  /* ---------- Examples plaque ---------- */
+  .plaque{
+    width:100%;
+    background:linear-gradient(180deg, rgba(244,234,211,0.96) 0%, rgba(232,218,187,0.96) 100%);
+    border:1px solid var(--brass-dark);
+    border-radius:6px;
+    box-shadow:0 6px 18px var(--shadow), inset 0 0 0 1px rgba(255,255,255,0.4);
+    padding:12px 16px;
+    position:relative;
+  }
+  .plaque::before{
+    content:"";
+    position:absolute;
+    top:5px; left:5px; right:5px; bottom:5px;
+    border:1px solid rgba(138,106,22,0.35);
+    border-radius:3px;
+    pointer-events:none;
+  }
+  .plaque-label{
+    font-family:'JetBrains Mono', monospace;
+    font-size:10px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--brass-dark);
+    margin:0 0 6px 0;
+  }
+  .plaque ul{
+    list-style:none;
+    margin:0;
+    padding:0;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .plaque li{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:clamp(18px, 2vw, 23px);
+    line-height:1.4;
+    color:var(--ink);
+  }
+  .plaque .note{
+    margin-top:7px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.02em;
+    color:var(--teal);
+    font-style:normal;
+  }
+
+  /* ---------- Instruction ---------- */
+  .instruction{
+    text-align:center;
+    color:var(--parchment);
+    font-size:clamp(14px, 1.4vw, 17px);
+    font-style:italic;
+    font-weight:600;
+    max-width:38ch;
+    line-height:1.4;
+    text-shadow:
+      0 1px 6px rgba(0,0,0,1),
+      -1px -1px 0 rgba(0,0,0,0.85),
+       1px -1px 0 rgba(0,0,0,0.85),
+      -1px  1px 0 rgba(0,0,0,0.85),
+       1px  1px 0 rgba(0,0,0,0.85);
+  }
+
+  /* ---------- Status row ---------- */
+  .status-row{
+    display:flex;
+    justify-content:space-between;
+    width:100%;
+    max-width:280px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--brass-bright);
+    text-shadow:
+      0 1px 5px rgba(0,0,0,1),
+      -1px -1px 0 rgba(0,0,0,0.85),
+       1px -1px 0 rgba(0,0,0,0.85),
+      -1px  1px 0 rgba(0,0,0,0.85),
+       1px  1px 0 rgba(0,0,0,0.85);
+  }
+
+  /* ---------- Clock ---------- */
+  .watch-wrap{
+    position:relative;
+    width:min(100%, 340px);
+    aspect-ratio:1/1;
+    margin-top:4px;
+  }
+
+  .crown{
+    position:absolute;
+    top:-18px;
+    left:50%;
+    transform:translateX(-50%);
+    width:28px;
+    height:24px;
+    background:linear-gradient(180deg, var(--brass-bright), var(--brass-dark));
+    border-radius:5px 5px 2px 2px;
+    box-shadow:0 3px 7px var(--shadow);
+    z-index:2;
+  }
+
+  .bezel{
+    position:absolute;
+    inset:0;
+    border-radius:50%;
+    background:
+      radial-gradient(circle at 32% 28%, var(--brass-bright), var(--brass) 45%, var(--brass-dark) 100%);
+    box-shadow:
+      0 10px 30px var(--shadow),
+      inset 0 0 0 6px rgba(0,0,0,0.15),
+      inset 0 0 14px rgba(0,0,0,0.3);
+    cursor:pointer;
+    transition:transform 0.12s ease;
+  }
+  .bezel:active{ transform:scale(0.98); }
+  .bezel:focus-visible{
+    outline:3px solid var(--parchment);
+    outline-offset:4px;
+  }
+
+  .bezel.pulse{
+    animation:pulseGlow 1.8s ease-in-out infinite;
+  }
+  @keyframes pulseGlow{
+    0%,100%{ box-shadow:0 10px 30px var(--shadow), inset 0 0 0 6px rgba(0,0,0,0.15), inset 0 0 14px rgba(0,0,0,0.3), 0 0 0 0 rgba(232,196,90,0.5); }
+    50%{ box-shadow:0 10px 30px var(--shadow), inset 0 0 0 6px rgba(0,0,0,0.15), inset 0 0 14px rgba(0,0,0,0.3), 0 0 0 10px rgba(232,196,90,0); }
+  }
+
+  .face{
+    position:absolute;
+    inset:5%;
+    border-radius:50%;
+    background:radial-gradient(circle at 50% 45%, var(--parchment) 0%, var(--parchment-dim) 100%);
+    box-shadow:inset 0 2px 6px rgba(0,0,0,0.25);
+  }
+
+  .tick{
+    position:absolute;
+    width:2px;
+    height:9px;
+    background:var(--ink);
+    opacity:0.5;
+  }
+  .tick.major{
+    width:3px;
+    height:14px;
+    opacity:0.85;
+    background:var(--teal);
+  }
+
+  .numeral{
+    position:absolute;
+    font-family:'Playfair Display', 'Cormorant Garamond', serif;
+    font-weight:700;
+    font-size:clamp(16px, 3.6vw, 28px);
+    color:var(--ink);
+    width:clamp(28px, 5.5vw, 44px);
+    height:clamp(28px, 5.5vw, 44px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transform:translate(-50%, -50%);
+  }
+
+  .hand{
+    position:absolute;
+    left:50%;
+    bottom:50%;
+    transform-origin:50% 100%;
+    transition:transform 0.85s cubic-bezier(0.45, 0.05, 0.15, 1.0);
+    background:none;
+  }
+  .hour-hand{
+    width:20px;
+    height:30%;
+    margin-left:-10px;
+    filter:drop-shadow(1px 1px 2px rgba(0,0,0,0.45));
+  }
+  .minute-hand{
+    width:14px;
+    height:49%;
+    margin-left:-7px;
+    filter:drop-shadow(1px 1px 2px rgba(0,0,0,0.45));
+  }
+  .hour-hand svg,
+  .minute-hand svg{
+    width:100%;
+    height:100%;
+    display:block;
+    overflow:visible;
+  }
+  .pin{
+    position:absolute;
+    left:50%; top:50%;
+    width:14px; height:14px;
+    margin:-7px 0 0 -7px;
+    border-radius:50%;
+    background:var(--brass-dark);
+    box-shadow:0 0 0 2px var(--parchment);
+    z-index:2;
+  }
+
+  .press-hint{
+    position:absolute;
+    bottom:-24px;
+    left:50%;
+    transform:translateX(-50%);
+    font-family:'JetBrains Mono', monospace;
+    font-size:10px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--brass-bright);
+    white-space:nowrap;
+    text-shadow:0 1px 3px rgba(0,0,0,0.6);
+  }
+
+  /* ---------- Answer area ---------- */
+  .answer-card{
+    width:100%;
+    margin-top:8px;
+    background:linear-gradient(180deg, rgba(244,234,211,0.96) 0%, rgba(232,218,187,0.96) 100%);
+    border:1px solid var(--brass-dark);
+    border-radius:6px;
+    box-shadow:0 6px 18px var(--shadow);
+    padding:12px 16px;
+  }
+
+  .sentence{
+    font-family:'Cormorant Garamond', serif;
+    font-size:clamp(16px, 1.8vw, 20px);
+    display:flex;
+    flex-wrap:wrap;
+    align-items:baseline;
+    gap:6px;
+    margin-bottom:8px;
+  }
+
+  .gap-input{
+    flex:1;
+    min-width:120px;
+    border:none;
+    border-bottom:2px solid var(--brass-dark);
+    background:transparent;
+    font-family:'JetBrains Mono', monospace;
+    font-size:14px;
+    color:var(--ink);
+    padding:3px 2px;
+    outline:none;
+    resize:none;
+    overflow:hidden;
+    line-height:1.5;
+    min-height:24px;
+    display:block;
+  }
+  .gap-input:focus{ border-bottom-color:var(--teal); }
+  .gap-input:disabled{ color:var(--brass-dark); border-bottom-color:transparent; }
+
+  .controls{ display:flex; gap:10px; align-items:center; }
+
+  button.check-btn{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    background:var(--teal);
+    color:var(--parchment);
+    border:none;
+    border-radius:4px;
+    padding:9px 16px;
+    cursor:pointer;
+    transition:background 0.15s ease, transform 0.1s ease;
+  }
+  button.check-btn:hover:not(:disabled){ background:#3c5d70; }
+  button.check-btn:active:not(:disabled){ transform:scale(0.97); }
+  button.check-btn:disabled{ opacity:0.4; cursor:default; }
+  button.check-btn:focus-visible{ outline:3px solid var(--brass-dark); outline-offset:2px; }
+
+  .feedback{
+    min-height:18px;
+    font-family:'Source Serif 4', serif;
+    font-size:13px;
+    margin-top:7px;
+    line-height:1.4;
+  }
+  .feedback.correct{ color:var(--correct); font-weight:600; }
+  .feedback.incorrect{ color:var(--incorrect); }
+  .feedback .reveal{
+    display:block;
+    font-style:italic;
+    color:var(--ink);
+    opacity:0.75;
+    margin-top:2px;
+  }
+
+  /* ---------- Summary ---------- */
+  .summary{
+    width:100%;
+    text-align:center;
+    background:linear-gradient(180deg, rgba(244,234,211,0.97) 0%, rgba(232,218,187,0.97) 100%);
+    border:1px solid var(--brass-dark);
+    border-radius:6px;
+    box-shadow:0 6px 18px var(--shadow);
+    padding:22px 20px;
+  }
+  .summary h2{
+    font-family:'Cormorant SC', serif;
+    font-size:34px;
+    margin:0 0 4px 0;
+    color:var(--ink);
+  }
+  .summary .score-line{
+    font-family:'JetBrains Mono', monospace;
+    font-size:36px;
+    color:var(--teal);
+    margin:6px 0;
+  }
+  .summary p{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:21px;
+    line-height:1.45;
+    margin:0 0 16px 0;
+    color:var(--ink);
+  }
+  .summary button{
+    font-family:'JetBrains Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    background:var(--brass-dark);
+    color:var(--parchment);
+    border:none;
+    border-radius:4px;
+    padding:10px 20px;
+    cursor:pointer;
+  }
+  .summary button:hover{ background:#a07f1c; }
+
+  .hidden{ display:none !important; }
+
+  /* ---------- Intro screen — full viewport, text card bottom-right ---------- */
+  .intro{
+    position:fixed;
+    inset:0;
+    z-index:10;
+    overflow:hidden;
+  }
+  .intro-bg{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:30% bottom;  /* left-shifted + bottom-anchored so rabbit's feet stay visible */
+  }
+  .intro-overlay-card{
+    position:absolute;
+    bottom:4%;
+    right:3%;
+    width:min(46%, 540px);
+    background:rgba(244,234,211,0.93);
+    border:1px solid var(--brass-dark);
+    border-radius:10px;
+    box-shadow:0 10px 32px rgba(0,0,0,0.55), inset 0 0 0 1px rgba(255,255,255,0.5);
+    padding:32px 38px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+  .intro-overlay-card .eyebrow{
+    color:var(--brass-dark);
+    text-shadow:none;
+    font-size:12px;
+  }
+  .intro-title{
+    font-family:'Cormorant SC', serif;
+    font-weight:700;
+    font-size:clamp(26px, 2.8vw, 36px);
+    color:var(--ink);
+    margin:0;
+    letter-spacing:0.04em;
+  }
+  .intro-story{
+    font-family:'IM Fell English', 'Cormorant Garamond', serif;
+    font-style:italic;
+    font-weight:400;
+    font-size:clamp(17px, 1.7vw, 22px);
+    line-height:1.6;
+    color:var(--ink);
+    margin:0;
+  }
+  .start-btn{
+    align-self:flex-start;
+    font-family:'JetBrains Mono', monospace;
+    font-size:clamp(12px, 1.1vw, 14px);
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    background:var(--teal);
+    color:var(--parchment);
+    border:none;
+    border-radius:5px;
+    padding:14px 26px;
+    cursor:pointer;
+    transition:background 0.15s ease, transform 0.1s ease;
+    margin-top:4px;
+  }
+  .start-btn:hover{ background:#3c5d70; }
+  .start-btn:active{ transform:scale(0.97); }
+
+  /* On narrow phones, card spans full width near bottom */
+  @media (max-width: 640px){
+    .intro-overlay-card{
+      width:calc(100% - 28px);
+      right:14px;
+      bottom:3%;
+      padding:20px 22px;
+    }
+  }
+
+  /* ---------- Day-time hint ---------- */
+  .daytime-hint{
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--parchment);
+    background:rgba(0,0,0,0.62);
+    border:1px solid rgba(232,196,90,0.4);
+    border-radius:20px;
+    padding:5px 18px;
+    text-align:center;
+    margin:0;
+    text-shadow:0 1px 3px rgba(0,0,0,0.8);
+  }
+
+  /* ---------- Full-screen success (10/10) ---------- */
+  .success-screen{
+    position:fixed;
+    inset:0;
+    z-index:100;
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+    background:#000;
+  }
+  .success-image{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    object-position:center 30%;
+  }
+  .success-overlay{
+    position:relative;
+    z-index:1;
+    width:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:10px;
+    padding:20px 16px calc(28px + env(safe-area-inset-bottom, 0px)) 16px;
+    background:linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.75) 55%, rgba(0,0,0,0.9) 100%);
+  }
+  .success-title{
+    font-family:'Cormorant SC', serif;
+    font-weight:700;
+    font-size:clamp(24px, 6vw, 32px);
+    color:var(--parchment);
+    text-shadow:0 2px 6px rgba(0,0,0,0.6);
+    margin:0;
+    text-align:center;
+  }
+  .success-note{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-size:clamp(14px, 4vw, 16px);
+    color:var(--parchment-dim);
+    text-align:center;
+    margin:0;
+    max-width:40ch;
+  }
+  .success-again-btn{
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    background:var(--brass-dark);
+    color:var(--parchment);
+    border:none;
+    border-radius:5px;
+    padding:12px 22px;
+    cursor:pointer;
+    margin-top:4px;
+  }
+  .success-again-btn:hover{ background:#a07f1c; }
+
+  @media (prefers-reduced-motion: reduce){
+    .hand{ transition:none; }
+    .bezel.pulse{ animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<div id="bg-layer" aria-hidden="true">
+  <div id="bg-a" class="bg-slide"></div>
+  <div id="bg-b" class="bg-slide"></div>
+</div>
+
+<div class="intro" id="introScreen">
+  <img src="assets/rabbit.png" alt="The White Rabbit hurrying through Wonderland" class="intro-bg">
+  <div class="intro-overlay-card">
+    <p class="eyebrow">a clock-reading game</p>
+    <h2 class="intro-title">Tell the Time</h2>
+    <p class="intro-story">The White Rabbit is hopelessly late for the Queen's tea party! Read his pocket watch correctly, ten times in a row, and he'll make it there right on time.</p>
+    <button class="start-btn" id="startBtn">Help the Rabbit</button>
+  </div>
+</div>
+
+<div class="stage hidden" id="gameStage">
+  <p class="eyebrow">a clock-reading game</p>
+  <h1>Tell the Time</h1>
+
+  <div class="game-columns">
+    <div class="game-col-clock">
+      <div class="status-row">
+        <span id="roundStatus">Round 0 / 10</span>
+        <span id="scoreStatus">Score 0</span>
+      </div>
+
+      <div class="watch-wrap">
+        <div class="crown" aria-hidden="true"></div>
+        <div class="bezel pulse" id="bezel" role="button" tabindex="0" aria-label="Press to show a new time">
+          <div class="face">
+            <div id="ticks"></div>
+            <div id="numerals"></div>
+            <div class="hand hour-hand" id="hourHand">
+              <svg viewBox="0 0 20 100" xmlns="http://www.w3.org/2000/svg">
+                <path fill-rule="evenodd" fill="#2f4858"
+                  d="M10 0 L12.5 12 L11.5 26 L18 38 L11.5 50 L12 80 L16 84 L12 87 L12 100 L8 100 L8 87 L4 84 L8 80 L8.5 50 L2 38 L8.5 26 L7.5 12 Z M10 29 L16.5 38 L10 47 L3.5 38 Z"/>
+              </svg>
+            </div>
+            <div class="hand minute-hand" id="minuteHand">
+              <svg viewBox="0 0 14 100" xmlns="http://www.w3.org/2000/svg">
+                <path fill-rule="evenodd" fill="#2b1b14"
+                  d="M7 0 L8.8 12 L8 26 L12.6 38 L8 50 L8.4 88 L11.2 91 L8.4 93 L9.5 100 L8.5 112 L5.5 112 L4.5 100 L5.6 93 L2.8 91 L5.6 88 L6 50 L1.4 38 L6 26 L5.2 12 Z M7 29 L11.6 38 L7 47 L2.5 38 Z"/>
+              </svg>
+            </div>
+            <div class="pin"></div>
+          </div>
+        </div>
+        <p class="press-hint" id="pressHint">press to begin</p>
+      </div>
+
+      <p class="daytime-hint hidden" id="daytimeHint"></p>
+
+      <div class="answer-card" id="answerCard">
+        <div class="sentence">
+          <span>It's</span>
+          <textarea class="gap-input" id="gapInput" rows="1" placeholder="…" disabled autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the time in words"></textarea>
+          <span>.</span>
+        </div>
+        <div class="controls">
+          <button class="check-btn" id="checkBtn" disabled>Check</button>
+        </div>
+        <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="game-col-info">
+      <p class="instruction" id="instruction">Press the clock face to see a time, then write it in the gap below.</p>
+
+      <section class="plaque" aria-label="Examples of how to write the time">
+        <p class="plaque-label">Write it the way you'd say it</p>
+        <ul>
+          <li>It's <strong>a quarter past five</strong>.</li>
+          <li>It's <strong>half past ten</strong>.</li>
+          <li>It's <strong>four minutes to seven</strong>.</li>
+          <li>It's <strong>nearly nine</strong>. / It's <strong>just gone three</strong>.</li>
+          <li>It's <strong>seven sharp</strong>. / It's <strong>eight PM</strong>. / It's <strong>midnight</strong>.</li>
+        </ul>
+        <p class="note">Not "5:15" or "10:30" — words only.</p>
+      </section>
+    </div>
+  </div>
+
+  <div class="summary hidden" id="summary">
+    <h2 id="summaryTitle">Session complete</h2>
+    <div class="score-line" id="finalScore">0 / 10</div>
+    <p id="summaryNote">Keep practicing.</p>
+    <button id="playAgain">Play again</button>
+  </div>
+</div>
+
+<div class="success-screen hidden" id="successScreen">
+  <img src="assets/tea-party.png" alt="The White Rabbit made it to the Queen's tea party on time" class="success-image">
+  <div class="success-overlay">
+    <h2 class="success-title">The Rabbit made it — right on time!</h2>
+    <p class="success-note">Ten out of ten. He wouldn't have made it without you.</p>
+    <button class="success-again-btn" id="playAgainSuccess">Play one more time</button>
+  </div>
+</div>
+
+<script>
+(function(){
+
+  // --- Chime audio — plays once on exact o'clock rounds ---
+  const chimeAudio = new Audio('assets/chime.mp3');
+  chimeAudio.preload = 'auto';
+
+  function playChime(){
+    chimeAudio.currentTime = 0;
+    chimeAudio.play().catch(() => {}); // silently ignore autoplay blocks
+  }
+
+  // --- Background dissolve system ---
+  // bg[0] = starting garden; bg[1..9] = images that unlock as score rises
+  const BG_IMAGES = [
+    'assets/garden.png', // score 0
+    'assets/bg1.jpg',    // score 1
+    'assets/bg2.png',    // score 2  ← replaced
+    'assets/bg3.png',    // score 3  ← replaced
+    'assets/bg4.png',    // score 4  ← replaced
+    'assets/bg5.jpg',    // score 5
+    'assets/bg6.jpg',    // score 6
+    'assets/bg7.png',    // score 7  ← replaced
+    'assets/bg8.jpg',    // score 8
+    'assets/bg9.jpg',    // score 9
+  ];
+
+  let bgA = document.getElementById('bg-a');
+  let bgB = document.getElementById('bg-b');
+  let bgFront = bgA; // currently visible layer
+  let bgBack  = bgB; // layer waiting behind
+
+  function dissolveTo(url){
+    bgBack.style.backgroundImage = `url('${url}')`;
+    bgBack.classList.add('active');
+    bgFront.classList.remove('active');
+    // Swap roles
+    [bgFront, bgBack] = [bgBack, bgFront];
+  }
+
+  function initBackground(){
+    bgFront.style.backgroundImage = `url('${BG_IMAGES[0]}')`;
+    bgFront.classList.add('active');
+  }
+
+  function updateBackground(newScore){
+    if(newScore >= 1 && newScore <= 9){
+      dissolveTo(BG_IMAGES[newScore]);
+    }
+  }
+
+  // Preload all background images silently
+  BG_IMAGES.forEach(src => { const i = new Image(); i.src = src; });
+
+  const NUM_WORDS = ['zero','one','two','three','four','five','six','seven','eight','nine','ten',
+    'eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen',
+    'twenty','twenty-one','twenty-two','twenty-three','twenty-four','twenty-five','twenty-six',
+    'twenty-seven','twenty-eight','twenty-nine'];
+
+  const TOTAL_ROUNDS = 10;
+
+  let round = 0;
+  let score = 0;
+  let roundLive = false;
+  let current = null;
+  let lastTime = null;
+
+  const bezel = document.getElementById('bezel');
+  const hourHand = document.getElementById('hourHand');
+  const minuteHand = document.getElementById('minuteHand');
+  const gapInput = document.getElementById('gapInput');
+  const checkBtn = document.getElementById('checkBtn');
+  const feedback = document.getElementById('feedback');
+  const roundStatus = document.getElementById('roundStatus');
+  const scoreStatus = document.getElementById('scoreStatus');
+  const pressHint = document.getElementById('pressHint');
+  const instruction = document.getElementById('instruction');
+  const summary = document.getElementById('summary');
+  const answerCard = document.getElementById('answerCard');
+  const finalScore = document.getElementById('finalScore');
+  const summaryNote = document.getElementById('summaryNote');
+  const playAgain = document.getElementById('playAgain');
+  const numeralsWrap = document.getElementById('numerals');
+  const ticksWrap = document.getElementById('ticks');
+  const daytimeHint = document.getElementById('daytimeHint');
+  const introScreen = document.getElementById('introScreen');
+  const gameStage = document.getElementById('gameStage');
+  const startBtn = document.getElementById('startBtn');
+  const summaryTitle = document.getElementById('summaryTitle');
+  const successScreen = document.getElementById('successScreen');
+  const playAgainSuccess = document.getElementById('playAgainSuccess');
+
+  // --- Build static clock decoration (ticks + numerals) ---
+  function buildFaceDecoration(){
+    // IMPORTANT — preserve this placement method in any future visual reskin.
+    // Ticks are placed with the same trig coordinates used for the numerals
+    // below, then rotated to point at the center. The earlier "swing arm"
+    // rotation technique caused ticks to drift out of alignment toward the
+    // bottom of the face — do not revert to that approach.
+    for(let i=0;i<60;i++){
+      const angle = i * 6; // degrees from 12 o'clock
+      const isMajor = i % 5 === 0;
+      const r = 44; // percent radius — same coordinate space as numerals below
+      const rad = angle * Math.PI / 180;
+      const x = 50 + r * Math.sin(rad);
+      const y = 50 - r * Math.cos(rad);
+      const t = document.createElement('div');
+      t.className = 'tick' + (isMajor ? ' major' : '');
+      t.style.left = x + '%';
+      t.style.top = y + '%';
+      t.style.transform = `translate(-50%, -50%) rotate(${angle}deg)`;
+      ticksWrap.appendChild(t);
+    }
+    for(let h=1; h<=12; h++){
+      const angle = (h/12) * 2*Math.PI;
+      const r = 32; // slightly inward so large numerals don't crowd the bezel
+      const x = 50 + r*Math.sin(angle);
+      const y = 50 - r*Math.cos(angle);
+      const n = document.createElement('div');
+      n.className = 'numeral';
+      n.style.left = x + '%';
+      n.style.top = y + '%';
+      n.textContent = h;
+      numeralsWrap.appendChild(n);
+    }
+  }
+  buildFaceDecoration();
+
+  // --- Time phrasing & accepted variants ---
+  function periodLabel(hour24){
+    // Clean correspondence: night+morning → AM, afternoon+evening → PM
+    if(hour24 <= 4)  return 'night';       // 0–4   → AM (midnight to pre-dawn)
+    if(hour24 <= 11) return 'morning';     // 5–11  → AM
+    if(hour24 <= 17) return 'afternoon';   // 12–17 → PM
+    return 'evening';                      // 18–23 → PM
+  }
+
+  function variantsFor(entry){
+    const { hour, minute, hour24 } = entry;
+    const hourWord = NUM_WORDS[hour];
+    const nextHour = (hour % 12) + 1;
+    const nextHourWord = NUM_WORDS[nextHour];
+    let ans = [];
+
+    if(minute === 0){
+      ans.push(`${hourWord} o'clock`, `${hourWord} oclock`, `${hourWord} sharp`);
+      if(typeof hour24 === 'number'){
+        const ampm = hour24 < 12 ? 'AM' : 'PM';
+        ans.push(`${hourWord} ${ampm}`);
+        if(hour24 === 0) ans.push('midnight');
+        if(hour24 === 12) ans.push('midday', 'noon');
+      }
+    } else if(minute === 30){
+      ans.push(`half past ${hourWord}`);
+    } else if(minute < 30){
+      if(minute % 5 === 0){
+        if(minute === 15){
+          ans.push(`quarter past ${hourWord}`, `a quarter past ${hourWord}`, `fifteen past ${hourWord}`);
+        } else {
+          const w = NUM_WORDS[minute];
+          ans.push(`${w} past ${hourWord}`);
+        }
+      } else {
+        const w = NUM_WORDS[minute];
+        const unit = minute === 1 ? 'minute' : 'minutes';
+        ans.push(`${w} ${unit} past ${hourWord}`);
+        if(minute <= 3){
+          ans.push(`just gone ${hourWord}`, `just after ${hourWord}`, `about ${hourWord}`, `around ${hourWord}`);
+        }
+      }
+    } else {
+      const minutesTo = 60 - minute;
+      if(minutesTo % 5 === 0){
+        if(minutesTo === 15){
+          ans.push(`quarter to ${nextHourWord}`, `a quarter to ${nextHourWord}`, `fifteen to ${nextHourWord}`);
+        } else {
+          const w = NUM_WORDS[minutesTo];
+          ans.push(`${w} to ${nextHourWord}`);
+        }
+      } else {
+        const w = NUM_WORDS[minutesTo];
+        const unit = minutesTo === 1 ? 'minute' : 'minutes';
+        ans.push(`${w} ${unit} to ${nextHourWord}`);
+        if(minutesTo <= 3){
+          ans.push(`nearly ${nextHourWord}`, `almost ${nextHourWord}`, `coming up to ${nextHourWord}`, `about ${nextHourWord}`, `around ${nextHourWord}`);
+        }
+      }
+    }
+    return ans;
+  }
+
+  function normalize(s){
+    return s.toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/-/g, ' ')
+      .replace(/[^a-z0-9'\s]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function isCorrect(input, entry){
+    const userNorm = normalize(input);
+    const variants = variantsFor(entry);
+    if(!userNorm) return { correct:false, variants };
+    for(const v of variants){
+      if(userNorm === normalize(v)){
+        return { correct:true, variants };
+      }
+    }
+    return { correct:false, variants };
+  }
+
+  // --- Random time generation ---
+  const ROUND_MINUTES = [0,5,10,15,20,25,30,35,40,45,50,55];
+  let sessionQueue = [];
+
+  function makeOclock(){
+    const hour24 = Math.floor(Math.random()*24);
+    const hour = hour24 % 12 === 0 ? 12 : hour24 % 12;
+    return { hour, minute:0, hour24 };
+  }
+
+  function makeNonOclock(){
+    let minute, hour;
+    if(Math.random() < 0.5){
+      // round-five (exclude 0)
+      const roundFive = [5,10,15,20,25,30,35,40,45,50,55];
+      minute = roundFive[Math.floor(Math.random()*roundFive.length)];
+    } else {
+      do { minute = Math.floor(Math.random()*60); } while(minute % 5 === 0);
+    }
+    hour = 1 + Math.floor(Math.random()*12);
+    return { hour, minute, hour24:undefined };
+  }
+
+  function generateSession(){
+    // Place at least 2 o'clock rounds at random positions in the 10-round session
+    const indices = Array.from({length:TOTAL_ROUNDS}, (_, i) => i);
+    // shuffle
+    for(let i=indices.length-1; i>0; i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+    const oclockSlots = new Set([indices[0], indices[1]]); // first 2 shuffled = guaranteed o'clock
+
+    const queue = [];
+    for(let i=0; i<TOTAL_ROUNDS; i++){
+      queue.push(oclockSlots.has(i) ? makeOclock() : makeNonOclock());
+    }
+    // Remove consecutive duplicates (same hour+minute+hour24)
+    for(let i=1; i<queue.length; i++){
+      while(queue[i].hour === queue[i-1].hour && queue[i].minute === queue[i-1].minute &&
+            queue[i].hour24 === queue[i-1].hour24){
+        queue[i] = oclockSlots.has(i) ? makeOclock() : makeNonOclock();
+      }
+    }
+    return queue;
+  }
+
+  function nextRoundTime(){
+    return sessionQueue.shift();
+  }
+
+  function setHands(hour, minute, animate){
+    const hourDeg = ((hour % 12) + minute/60) * 30;
+    const minuteDeg = minute * 6;
+    if(!animate){
+      hourHand.style.transition = 'none';
+      minuteHand.style.transition = 'none';
+    } else {
+      hourHand.style.transition = '';
+      minuteHand.style.transition = '';
+    }
+    hourHand.style.transform = `rotate(${hourDeg}deg)`;
+    minuteHand.style.transform = `rotate(${minuteDeg}deg)`;
+    if(!animate){
+      // force reflow so the 'none' transition takes effect before re-enabling
+      void hourHand.offsetHeight;
+      hourHand.style.transition = '';
+      minuteHand.style.transition = '';
+    }
+  }
+
+  function updateStatus(){
+    roundStatus.textContent = `Round ${round} / ${TOTAL_ROUNDS}`;
+    scoreStatus.textContent = `Score ${score}`;
+  }
+
+  function startRound(){
+    if(round >= TOTAL_ROUNDS) return;
+    round += 1;
+    current = nextRoundTime();
+    lastTime = current;
+    setHands(current.hour, current.minute, true);
+    // Play chime once on exact o'clock times, after the hands finish animating
+    if(current.minute === 0){
+      setTimeout(playChime, 900);
+    }
+    roundLive = true;
+    gapInput.disabled = false;
+    gapInput.value = '';
+    gapInput.style.height = 'auto';
+    checkBtn.disabled = false;
+    feedback.textContent = '';
+    feedback.className = 'feedback';
+    bezel.classList.remove('pulse');
+    pressHint.classList.add('hidden');
+    instruction.textContent = 'Write the time in the gap, then press Check.';
+
+    if(typeof current.hour24 === 'number'){
+      daytimeHint.textContent = `It's ${periodLabel(current.hour24)}.`;
+      daytimeHint.classList.remove('hidden');
+    } else {
+      daytimeHint.textContent = '';
+      daytimeHint.classList.add('hidden');
+    }
+
+    updateStatus();
+    setTimeout(() => gapInput.focus(), 250);
+  }
+
+  function checkAnswer(){
+    if(!roundLive || !current) return;
+    const value = gapInput.value;
+    const result = isCorrect(value, current);
+    roundLive = false;
+    gapInput.disabled = true;
+    checkBtn.disabled = true;
+
+    if(result.correct){
+      score += 1;
+      updateBackground(score);
+      feedback.className = 'feedback correct';
+      feedback.textContent = 'Correct!';
+    } else {
+      feedback.className = 'feedback incorrect';
+      const correctAnswer = result.variants[0];
+      feedback.innerHTML = `Not quite. <span class="reveal">It's ${correctAnswer}.</span>`;
+    }
+    updateStatus();
+
+    if(round >= TOTAL_ROUNDS){
+      setTimeout(showSummary, 900);
+    } else {
+      instruction.textContent = 'Press the clock for the next time.';
+      bezel.classList.add('pulse');
+    }
+  }
+
+  function showSummary(){
+    answerCard.classList.add('hidden');
+    instruction.classList.add('hidden');
+    document.querySelector('.status-row').classList.add('hidden');
+    daytimeHint.classList.add('hidden');
+    bezel.classList.remove('pulse');
+
+    if(score === TOTAL_ROUNDS){
+      setTimeout(() => {
+        keyholeTransition(() => {
+          successScreen.classList.remove('hidden');
+        });
+      }, 600);
+      return;
+    }
+
+    summary.classList.remove('hidden');
+    finalScore.textContent = `${score} / ${TOTAL_ROUNDS}`;
+    let note;
+    if(score >= 7){
+      summaryTitle.textContent = 'So close!';
+      note = 'The Rabbit is still dashing down the path — a little more practice and he\u2019ll make it on time.';
+    } else {
+      summaryTitle.textContent = 'The Rabbit is late...';
+      note = 'Oh dear, he\u2019s missed the tea party this time. Practice the patterns above and try again.';
+    }
+    summaryNote.textContent = note;
+  }
+
+  function resetGame(){
+    round = 0;
+    score = 0;
+    roundLive = false;
+    current = null;
+    lastTime = null;
+    sessionQueue = generateSession();
+    dissolveTo(BG_IMAGES[0]); // return to starting garden
+    setHands(12, 0, false);
+    updateStatus();
+    feedback.textContent = '';
+    feedback.className = 'feedback';
+    gapInput.value = '';
+    gapInput.style.height = 'auto';
+    gapInput.disabled = true;
+    checkBtn.disabled = true;
+    summary.classList.add('hidden');
+    successScreen.classList.add('hidden');
+    answerCard.classList.remove('hidden');
+    instruction.classList.remove('hidden');
+    document.querySelector('.status-row').classList.remove('hidden');
+    pressHint.classList.remove('hidden');
+    daytimeHint.classList.add('hidden');
+    daytimeHint.textContent = '';
+    instruction.textContent = 'Press the clock face to see a time, then write it in the gap below.';
+    bezel.classList.add('pulse');
+  }
+
+  // --- Keyhole transition ---
+  // The new screen is revealed immediately through a tiny keyhole in the center.
+  // The keyhole grows — slowly at first (you are far away), then faster
+  // (approaching), then fills the screen (you have passed through).
+  function keyholeTransition(onMidpoint){
+    // Switch to the new screen first so it shows through the keyhole
+    onMidpoint();
+
+    const canvas = document.createElement('canvas');
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+    Object.assign(canvas.style, {
+      position:'fixed', inset:'0', zIndex:'9999', pointerEvents:'all'
+    });
+    document.body.appendChild(canvas);
+
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    const cx = W * 0.50;
+    const cy = H * 0.44;          // slightly above centre, feels natural
+    const maxSize = Math.hypot(W, H) * 1.08;
+    const DURATION = 1800;         // ms — current + ~560ms extra
+    const t0 = performance.now();
+
+    // Easing: very slow start (you are far away, hole is a speck),
+    // accelerates through the middle (approaching rapidly),
+    // slight ease-out at the very end (you emerge on the other side).
+    function easeApproach(t){
+      if(t < 0.65){
+        // Cubic ease-in for the approach phase
+        const s = t / 0.65;
+        return s * s * s * 0.65;
+      } else {
+        // Gentle ease-out once you're through
+        const s = (t - 0.65) / 0.35;
+        return 0.65 + (1 - Math.pow(1 - s, 2)) * 0.35;
+      }
+    }
+
+    // Keyhole shape: circle on top, tapered body below
+    function keyholeShape(size){
+      if(size <= 0) return;
+      const r   = size * 0.36;    // circle radius
+      const bwT = size * 0.20;    // body half-width at circle join
+      const bwB = size * 0.34;    // body half-width at base (wider)
+      const bH  = size * 0.52;    // body height
+      const bY  = cy + r * 0.60;  // where body starts
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(cx - bwT, bY);
+      ctx.lineTo(cx + bwT, bY);
+      ctx.lineTo(cx + bwB, bY + bH);
+      ctx.lineTo(cx - bwB, bY + bH);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function frame(now){
+      const t    = Math.min((now - t0) / DURATION, 1);
+      const size = maxSize * easeApproach(t);
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Dark overlay
+      ctx.fillStyle = '#090704';
+      ctx.fillRect(0, 0, W, H);
+
+      // Cut the keyhole out — reveals new screen beneath
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'black';
+      keyholeShape(size);
+      ctx.globalCompositeOperation = 'source-over';
+
+      if(t >= 1){
+        canvas.remove();
+        return;
+      }
+      requestAnimationFrame(frame);
+    }
+
+    requestAnimationFrame(frame);
+  }
+
+  // --- Events ---
+  bezel.addEventListener('click', () => {
+    if(roundLive) return;
+    if(round >= TOTAL_ROUNDS) return;
+    startRound();
+  });
+  bezel.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter' || e.key === ' '){
+      e.preventDefault();
+      if(!roundLive && round < TOTAL_ROUNDS) startRound();
+    }
+  });
+
+  gapInput.addEventListener('input', function(){
+    this.style.height = 'auto';
+    this.style.height = this.scrollHeight + 'px';
+  });
+
+  checkBtn.addEventListener('click', checkAnswer);
+  gapInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      checkAnswer();
+    }
+  });
+
+  playAgain.addEventListener('click', resetGame);
+  playAgainSuccess.addEventListener('click', resetGame);
+
+  startBtn.addEventListener('click', () => {
+    keyholeTransition(() => {
+      introScreen.classList.add('hidden');
+      gameStage.classList.remove('hidden');
+      document.body.classList.remove('intro-active');
+    });
+  });
+
+  // --- Init ---
+  document.body.classList.add('intro-active');
+  initBackground();
+  sessionQueue = generateSession();
+  setHands(12, 0, false);
+  updateStatus();
+})();
+</script>
+
+</body>
+</html>
